@@ -6,7 +6,9 @@ services:
         # 国内网络保留 goproxy.cn；海外可改为 https://proxy.golang.org,direct
         GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
-    image: mira:1.0.0
+    # 已发布的镜像（linux/amd64 + linux/arm64）：docker compose up -d 会直接拉取；
+    # 加 --build 则在本地重新构建并覆盖同名镜像。
+    image: ghcr.io/kagurazakasenne/mira:1.0.0
     container_name: mira
     restart: unless-stopped
 

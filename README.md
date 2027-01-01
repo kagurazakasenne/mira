@@ -89,12 +89,24 @@
 git clone https://github.com/kagurazakasenne/mira.git
 cd mira
 
-# 用环境变量指定两个目录（也可以直接改 docker-compose.yml）
-MIRA_DATA=/你的固态盘/mira/data MIRA_PHOTOS=/你的机械盘/照片 docker compose up -d --build
+# 直接拉取预构建镜像（多架构：amd64 / arm64）；想本地构建就换成 up -d --build
+MIRA_DATA=/你的固态盘/mira/data MIRA_PHOTOS=/你的机械盘/照片 docker compose up -d
 ```
 
 浏览器打开 `http://<NAS 地址>:8686`，第一次进入点 **「开始整理照片库」**，等进度走完，首页就是照片墙。
 
+不想克隆仓库也可以直接跑镜像：
+
+```bash
+docker run -d --name mira --restart unless-stopped \
+  -p 8686:8080 -p 47899:47899/udp \
+  -e MIRA_DISCOVERY_HTTP_PORT=8686 \
+  -v /你的固态盘/mira/data:/data \
+  -v /你的机械盘/照片:/photos \
+  ghcr.io/kagurazakasenne/mira:1.0.0
+```
+
+- 镜像地址：`ghcr.io/kagurazakasenne/mira:1.0.0`（同时提供 `latest` 标签）；Release 里也附了一份 `docker load` 用的离线镜像包。
 - 不设置环境变量时默认使用当前目录下的 `./data` 和 `./photos`。
 - 只浏览、不需要在网页里新建相册或上传时，照片目录可以只读挂载：`MIRA_PHOTOS=/你的机械盘/照片:ro`。
 - 国内网络构建时可以指定镜像源：

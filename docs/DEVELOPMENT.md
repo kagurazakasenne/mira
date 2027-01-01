@@ -82,7 +82,9 @@ iostat -x 5 /dev/sdb
 ### Docker Compose（推荐）
 
 ```bash
-# 在项目根目录
+# 在项目根目录：直接拉取已发布的镜像（ghcr.io/kagurazakasenne/mira:1.0.0，amd64 / arm64）
+docker compose up -d
+# 或者本地重新构建（等价于 docker build 后打上同一个标签）
 docker compose up -d --build
 ```
 
@@ -92,9 +94,9 @@ docker compose up -d --build
 
 ```bash
 # 方式一：环境变量（相对路径相对于 docker-compose.yml 所在目录）
-MIRA_DATA=/vol1/1000/docker/mira/data MIRA_PHOTOS=/vol1/1000/照片 docker compose up -d --build
+MIRA_DATA=/vol1/1000/docker/mira/data MIRA_PHOTOS=/vol1/1000/照片 docker compose up -d
 
-# 方式二：写进 .env 文件，之后直接 docker compose up -d --build
+# 方式二：写进 .env 文件，之后直接 docker compose up -d
 # MIRA_DATA=/vol1/1000/docker/mira/data
 # MIRA_PHOTOS=/vol1/1000/照片
 ```
@@ -102,11 +104,13 @@ MIRA_DATA=/vol1/1000/docker/mira/data MIRA_PHOTOS=/vol1/1000/照片 docker compo
 - 只浏览、不需要在网页里新建相册或上传时，可以把照片目录设为只读：`MIRA_PHOTOS=/vol1/1000/照片:ro`。
 - 需要第二个照片库（例如备份盘）时取消注释 `docker-compose.yml` 里 `- /path/to/backup/photos:/photos2:ro`，然后在「设置 → 照片库位置 → 添加照片库」中填写容器内路径 `/photos2`。
 
-首次构建会拉取 `node:22-alpine`、`golang:1.26-alpine`、`alpine:3.22` 三个基础镜像。国内网络可在 `.env` 或环境变量里指定：
+`docker compose up -d` 只拉取运行时镜像；`--build` 才会拉取 `node:22-alpine`、`golang:1.26-alpine`、`alpine:3.22` 三个基础镜像并在本地构建。国内网络构建时可在 `.env` 或环境变量里指定：
 
 ```bash
 GOPROXY=https://goproxy.cn,direct NPM_REGISTRY=https://registry.npmmirror.com docker compose up -d --build
 ```
+
+镜像发布：仓库的 `.github/workflows/docker-image.yml` 会在推送 `v*` 标签时用 Buildx 构建 `linux/amd64` 与 `linux/arm64` 两个架构并推送到 `ghcr.io/kagurazakasenne/mira`（标签为版本号与 `latest`）。`Dockerfile` 的前端与 Go 构建阶段固定在构建机架构（`$BUILDPLATFORM`）上运行，Go 二进制按 `TARGETOS` / `TARGETARCH` 交叉编译，所以构建 ARM 镜像不需要 QEMU 模拟。Release 页面另附一份 `mira-1.0.0-docker-amd64.tar.gz`，可用 `docker load -i` 离线导入。
 
 ### 不用 Compose 时
 
@@ -328,8 +332,9 @@ cd android
 │       └── styles.css            ← 完整设计系统（浅色/深色、响应式、减弱动效/透明度适配）
 ├── android/                      ← Android App 源码（Kotlin + Compose 壳 + WebView，Gradle 工程）
 ├── docker/entrypoint.sh          ← 修复固态盘数据目录属主后降权启动
-├── Dockerfile                    ← 三阶段构建：前端 → Go 静态二进制 → 精简运行镜像
+├── Dockerfile                    ← 三阶段构建：前端 → Go 静态二进制 → 精简运行镜像（支持交叉编译多架构）
 ├── docker-compose.yml            ← 端口、卷、资源限制与安全选项
+├── .github/workflows/docker-image.yml ← 推送 v* 标签时构建多架构镜像并发布到 ghcr.io
 ├── testdata/photos/              ← 63 张带 EXIF/GPS 的测试照片（仅本地测试用，未入库）
 ├── docs/DEVELOPMENT.md           ← 本文档：实现细节、配置项与调试记录
 ├── docs/Mira-1.0.0-android.apk   ← 已签名的 Android 安装包

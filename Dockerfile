@@ -9,7 +9,7 @@ ARG RUNTIME_IMAGE=alpine:3.22
 # ---------------------------------------------------------------------------
 # Stage 1 — build the web UI
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS web
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS web
 
 ARG NPM_REGISTRY=https://registry.npmjs.org
 WORKDIR /src/web
@@ -24,12 +24,16 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 # Stage 2 — compile the Go binary (static, CGO disabled)
 # ---------------------------------------------------------------------------
-FROM ${GO_IMAGE} AS build
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build
 
 ARG GOPROXY=https://proxy.golang.org,direct
+# Filled in by BuildKit (buildx): the web UI and Go toolchain run on the host
+# platform, and the static binary is cross-compiled for the target platform.
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
 WORKDIR /src
 
-ENV CGO_ENABLED=0 GOOS=linux GOPROXY=${GOPROXY} GOTOOLCHAIN=local
+ENV CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOPROXY=${GOPROXY} GOTOOLCHAIN=local
 COPY go.mod go.sum ./
 RUN go mod download
 
