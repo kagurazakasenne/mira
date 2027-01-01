@@ -1,5 +1,13 @@
 export interface Settings {
   wall_interval_sec: number;
+  /** Effective access port (browser + Android app). */
+  port?: number;
+  /** Port the server process actually listens on. */
+  listen_port?: number;
+  /** True when listen_port === port (no Docker port mapping in between). */
+  direct?: boolean;
+  /** Only in PUT responses: the listener moved to the new port. */
+  rebound?: boolean;
 }
 
 export interface Library {

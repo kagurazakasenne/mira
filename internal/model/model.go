@@ -3,6 +3,15 @@ package model
 // Settings are persisted server-side so every browser shares the same wall rhythm.
 type Settings struct {
 	WallIntervalSec int `json:"wall_interval_sec"`
+	// Port is the access port browsers and the Android app use to reach Mira.
+	// 0 means "not overridden" and falls back to MIRA_DISCOVERY_HTTP_PORT / PORT.
+	Port int `json:"port,omitempty"`
+
+	// Computed by the API for the settings UI; never persisted. Pointers keep
+	// `false` visible in JSON responses while staying omitted in index.json.
+	ListenPort int   `json:"listen_port,omitempty"`
+	Direct     *bool `json:"direct,omitempty"`
+	Rebound    *bool `json:"rebound,omitempty"`
 }
 
 type Library struct {

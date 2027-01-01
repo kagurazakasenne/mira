@@ -55,6 +55,11 @@
 - 上传走系统照片选择器，下载原图交给系统下载管理器，相框模式是真全屏。
 - 下载：[Releases](https://github.com/kagurazakasenne/mira/releases) · 说明：[android/README.md](android/README.md)
 
+### 🔌 端口想改就改，改完立刻生效
+- 「设置 → 服务端口」填一个 1–65535 的端口号保存，写进索引，重启后依然有效。
+- 直接运行时服务当场换端口，网页与 App 引导你重新连上；Docker 映射模式下局域网发现立刻改报新端口，Android App 不用重装。
+- 映射模式下容器内监听端口仍由 Docker 决定，改宿主机端口记得同步 `docker-compose.yml` 的 `ports`。
+
 ### 🔒 自己的照片，只放在自己家里
 - 没有账号、没有云端、没有遥测，运行时不访问任何外部地址。
 - 容器以只读根文件系统 + 非 root 用户运行，权限最小化。
@@ -79,7 +84,7 @@
 | --- | --- | --- |
 | ![手机](docs/screenshots/18-mobile-wall.png) | ![平板](docs/screenshots/35-tablet-portrait-wall.png) | ![手机横屏](docs/screenshots/37-phone-landscape-wall.png) |
 
-更多截图见 [`docs/screenshots/`](docs/screenshots/)（共 38 张）。
+更多截图见 [`docs/screenshots/`](docs/screenshots/)（共 39 张）。
 
 ## 快速开始
 
@@ -103,10 +108,10 @@ docker run -d --name mira --restart unless-stopped \
   -e MIRA_DISCOVERY_HTTP_PORT=8686 \
   -v /你的固态盘/mira/data:/data \
   -v /你的机械盘/照片:/photos \
-  ghcr.io/kagurazakasenne/mira:1.0.0
+  ghcr.io/kagurazakasenne/mira:1.1.0
 ```
 
-- 镜像地址：`ghcr.io/kagurazakasenne/mira:1.0.0`（同时提供 `latest` 标签）；Release 里也附了一份 `docker load` 用的离线镜像包。
+- 镜像地址：`ghcr.io/kagurazakasenne/mira:1.1.0`（同时提供 `latest` 标签，amd64 / arm64 双架构）；Release 里也附了一份 `docker load` 用的离线镜像包 `mira-1.1.0-docker-amd64.tar.gz`。
 - 不设置环境变量时默认使用当前目录下的 `./data` 和 `./photos`。
 - 只浏览、不需要在网页里新建相册或上传时，照片目录可以只读挂载：`MIRA_PHOTOS=/你的机械盘/照片:ro`。
 - 国内网络构建时可以指定镜像源：
@@ -115,13 +120,13 @@ docker run -d --name mira --restart unless-stopped \
 
 ## Android App
 
-从 [Releases](https://github.com/kagurazakasenne/mira/releases) 下载 `Mira-1.0.0-android.apk` 安装（Android 10+，约 2 MB）。
+从 [Releases](https://github.com/kagurazakasenne/mira/releases) 下载 `Mira-1.1.0-android.apk` 安装（Android 10+，约 2 MB）。
 
 1. 手机 / 平板和运行 Mira 的设备连同一个 Wi-Fi。
 2. 打开 App，会自动搜索局域网里的服务器（约 2 秒），点一下即可连接。
 3. 没搜到就在「或手动输入地址」里填 `192.168.1.10:8686`（省略 `http://` 和端口也行，默认端口 `8686`）。
 
-服务器端的 `docker-compose.yml` 已经映射了发现端口 `47899/udp` 并设置 `MIRA_DISCOVERY_HTTP_PORT: "8686"`；如果你改了网页端口，记得同步改这个值。不想开 UDP 端口也没关系，App 仍然可以手动输入地址连接。
+服务器端的 `docker-compose.yml` 已经映射了发现端口 `47899/udp` 并设置 `MIRA_DISCOVERY_HTTP_PORT: "8686"`。想换端口，直接在网页「设置 → 服务端口」里改：App 的自动发现会立刻报告新端口；如果你是通过 Docker 端口映射部署的，再把 `docker-compose.yml` 里的 `ports` 同步改成同一个端口并重建容器即可。不想开 UDP 端口也没关系，App 仍然可以手动输入地址连接。
 
 ## 配置项
 
@@ -135,8 +140,10 @@ docker run -d --name mira --restart unless-stopped \
 | `WALL_INTERVAL_SEC` | `120` | 照片墙默认轮换间隔（120–3600 秒），之后可在设置页调整 |
 | `MIRA_SERVER_NAME` | 主机名 | 服务器显示名，App 发现列表与设置页里会用到 |
 | `MIRA_DISCOVERY` | `1` | 设为 `0` 关闭局域网发现（UDP 47899） |
-| `MIRA_DISCOVERY_HTTP_PORT` | 同 `PORT` | 告诉 App 的对外 HTTP 端口；Docker 映射 `8686:8080` 时填 `8686` |
+| `MIRA_DISCOVERY_HTTP_PORT` | 同 `PORT` | 告诉 App 的对外 HTTP 端口；Docker 映射 `8686:8080` 时填 `8686`。设置页保存过「服务端口」后以保存值为准 |
 | `SCAN_WORKERS` | `2` | 整理时的并发解码数，机械盘建议 1–2 |
+
+网页「设置 → 服务端口」里保存的端口同样持久化在 `index.json` 里，取值 1–65535，优先级高于 `MIRA_DISCOVERY_HTTP_PORT`。
 
 完整配置项、接口列表与实现细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 

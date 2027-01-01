@@ -23,7 +23,7 @@ Mira 是一个为「固态盘跑服务、机械盘放照片」这种组合设计
 | **按地点浏览** | 根据照片 EXIF 里的 GPS，用内置离线地名库（180 km 半径）归到城市；匹配不到时落到 0.5° 网格坐标分组，没有 GPS 的归入「未记录地点」。 |
 | **新建相册 / 拖拽上传** | 新建相册就是在照片库根目录 `mkdir` 一个文件夹；照片可以直接拖进弹窗或相册页，逐个上传并显示每个文件与总体的进度条，上传完成立即出现在相册里，无需整理。支持取消与断点续传（继续上传剩余文件）。 |
 | **相册管理（重命名 / 删除）** | 每个相册只有一个「⋯」菜单入口，重命名与删除收在一起，不散落成一排按钮：相册卡片悬停（键盘聚焦、触屏常显）时出现在封面左上角，相册详情页出现在标题右侧，两处是同一个菜单。**重命名**同步重命名照片库里的文件夹，按新路径重算相册与照片 ID 并迁移固态盘缓存，照片文件不被移动或修改。**删除**先弹确认框（写明会移出多少张照片），确认后把文件夹一次改名移入照片库根目录的隐藏目录 `.mira-trash/相册名__时间戳`，同时移除索引条目、清理固态盘缓存——文件不会被立刻抹掉，把文件夹移回根目录再整理一次即可找回。「散片」是根目录里的照片，不能改名或删除。 |
-| **Android App** | 原生壳 + 内嵌 WebView：启动后先进入「连接你的 Mira」页，自动搜索局域网里的 Mira（UDP 47899 广播 + 本网段 /24 探测），也可以手动输入 `IP:端口` 或从最近连接里选；连接前用 `/api/health` 校验确实是 Mira 并显示服务器名字。连上后就是完整的 Mira（照片墙、相册、时间、地点、上传、重命名 / 删除、设置全部可用）：上传走系统照片选择器（多选），下载原图交给系统下载管理器，相框模式是真全屏，返回键先退回页内上一页、在首页再按一次退出，主题切换会同步状态栏图标。支持 Android 10 及以上，手机 / 平板、横屏 / 竖屏、分屏都会自适应（平板保留侧边栏布局，手机横屏使用宽幅拼图与紧凑栏）。安装包见 [`docs/Mira-1.0.0-android.apk`](Mira-1.0.0-android.apk)。 |
+| **Android App** | 原生壳 + 内嵌 WebView：启动后先进入「连接你的 Mira」页，自动搜索局域网里的 Mira（UDP 47899 广播 + 本网段 /24 探测），也可以手动输入 `IP:端口` 或从最近连接里选；连接前用 `/api/health` 校验确实是 Mira 并显示服务器名字。连上后就是完整的 Mira（照片墙、相册、时间、地点、上传、重命名 / 删除、设置全部可用）：上传走系统照片选择器（多选），下载原图交给系统下载管理器，相框模式是真全屏，返回键先退回页内上一页、在首页再按一次退出，主题切换会同步状态栏图标。支持 Android 10 及以上，手机 / 平板、横屏 / 竖屏、分屏都会自适应（平板保留侧边栏布局，手机横屏使用宽幅拼图与紧凑栏）。安装包见 [`docs/Mira-1.1.0-android.apk`](Mira-1.1.0-android.apk)。 |
 | **侧边栏** | 可收起为 72 px 图标栏：展开时收起按钮在品牌行右侧，收起后位于图标栏顶部居中（就在 Logo 下方）；收起状态记在浏览器本地，下次打开保持；图标栏下每个入口都有悬停提示。窄屏仍由底部标签栏导航。 |
 | **自定义照片库位置** | 默认 `/photos`，可在设置页添加更多目录（例如只读挂载的 `/photos2:ro`）。 |
 | **手动整理** | 只在你点击「整理」时扫描照片库：读取新照片/变更照片的 EXIF 并生成缩略图与预览图缓存，跳过未变更的文件；支持取消。没有任何启动扫描、文件监听或后台定时任务。 |
@@ -82,7 +82,7 @@ iostat -x 5 /dev/sdb
 ### Docker Compose（推荐）
 
 ```bash
-# 在项目根目录：直接拉取已发布的镜像（ghcr.io/kagurazakasenne/mira:1.0.0，amd64 / arm64）
+# 在项目根目录：直接拉取已发布的镜像（ghcr.io/kagurazakasenne/mira:1.1.0，amd64 / arm64）
 docker compose up -d
 # 或者本地重新构建（等价于 docker build 后打上同一个标签）
 docker compose up -d --build
@@ -110,18 +110,18 @@ MIRA_DATA=/vol1/1000/docker/mira/data MIRA_PHOTOS=/vol1/1000/照片 docker compo
 GOPROXY=https://goproxy.cn,direct NPM_REGISTRY=https://registry.npmmirror.com docker compose up -d --build
 ```
 
-镜像发布：仓库的 `.github/workflows/docker-image.yml` 会在推送 `v*` 标签时用 Buildx 构建 `linux/amd64` 与 `linux/arm64` 两个架构并推送到 `ghcr.io/kagurazakasenne/mira`（标签为版本号与 `latest`）。`Dockerfile` 的前端与 Go 构建阶段固定在构建机架构（`$BUILDPLATFORM`）上运行，Go 二进制按 `TARGETOS` / `TARGETARCH` 交叉编译，所以构建 ARM 镜像不需要 QEMU 模拟。Release 页面另附一份 `mira-1.0.0-docker-amd64.tar.gz`，可用 `docker load -i` 离线导入。
+镜像发布：仓库的 `.github/workflows/docker-image.yml` 会在推送 `v*` 标签时用 Buildx 构建 `linux/amd64` 与 `linux/arm64` 两个架构并推送到 `ghcr.io/kagurazakasenne/mira`（标签为版本号与 `latest`）。`Dockerfile` 的前端与 Go 构建阶段固定在构建机架构（`$BUILDPLATFORM`）上运行，Go 二进制按 `TARGETOS` / `TARGETARCH` 交叉编译，所以构建 ARM 镜像不需要 QEMU 模拟。Release 页面另附一份 `mira-1.1.0-docker-amd64.tar.gz`，可用 `docker load -i` 离线导入。
 
 ### 不用 Compose 时
 
 ```bash
-docker build -t mira:1.0.0 .
+docker build -t mira:1.1.0 .
 docker run -d --name mira -p 8686:8080 \
   -v /vol1/1000/docker/mira/data:/data \
   -v /vol1/1000/照片:/photos \
   --read-only --tmpfs /tmp:size=32m,mode=1777 \
   --memory 384m --memory-swap 384m \
-  mira:1.0.0
+  mira:1.1.0
 ```
 
 ### 第一次使用
@@ -167,9 +167,9 @@ docker run -d --name mira -p 8686:8080 \
 
 ## Android 手机 App
 
-安装包：[`docs/Mira-1.0.0-android.apk`](Mira-1.0.0-android.apk)（约 2 MB，已签名，`applicationId com.mira.app`，`minSdk 29` / `targetSdk 35`）。源码在 [`android/`](../android/)，说明见 [`android/README.md`](../android/README.md)。
+安装包：[`docs/Mira-1.1.0-android.apk`](Mira-1.1.0-android.apk)（约 2 MB，已签名，`applicationId com.mira.app`，`minSdk 29` / `targetSdk 35`）。源码在 [`android/`](../android/)，说明见 [`android/README.md`](../android/README.md)。
 
-**安装**：把 APK 传到手机 / 平板（数据线、网盘或 `adb install docs/Mira-1.0.0-android.apk`），系统会提示允许「安装未知来源应用」。App 只申请 `INTERNET` 与 `ACCESS_NETWORK_STATE` 两个权限，不需要存储、定位、相机权限。
+**安装**：把 APK 传到手机 / 平板（数据线、网盘或 `adb install docs/Mira-1.1.0-android.apk`），系统会提示允许「安装未知来源应用」。App 只申请 `INTERNET` 与 `ACCESS_NETWORK_STATE` 两个权限，不需要存储、定位、相机权限。
 
 **第一次打开**：手机与运行 Mira 的设备连同一个 Wi-Fi，App 会自动搜索局域网（约 2 秒）：
 
@@ -235,7 +235,7 @@ cd android
 | `MIRA_SERVER_NAME` | 主机名 | 服务器显示名（App 的发现列表、设置页、`/api/health` 与局域网发现广播里使用） |
 | `MIRA_DISCOVERY` | `1` | 设为 `0` 关闭局域网发现（UDP 47899），App 仍可手动输入地址连接 |
 | `MIRA_DISCOVERY_PORT` | `47899` | 局域网发现监听的 UDP 端口 |
-| `MIRA_DISCOVERY_HTTP_PORT` | 同 `PORT` | 发现应答里告诉 App 的 HTTP 端口；用 Docker 端口映射（`8686:8080`）时要设成映射后的端口 `8686` |
+| `MIRA_DISCOVERY_HTTP_PORT` | 同 `PORT` | 发现应答里告诉 App 的 HTTP 端口；用 Docker 端口映射（`8686:8080`）时要设成映射后的端口 `8686`。设置页「服务端口」保存的值优先于这个变量 |
 | `GOMEMLIMIT` | `128MiB` | Go 运行时软内存上限，促使及时归还内存 |
 
 ---
@@ -276,6 +276,7 @@ cd android
 - **备份**：只需要备份 `index.json`（或整个 `/data`）。`cache/` 丢失也没关系，重新整理即可重建（索引里记录的文件大小与修改时间都没变时，Mira 会发现缓存缺失并重新生成）。
 - **迁移**：把 `/data` 和照片目录一起拷走，在新机器上挂载到相同容器路径即可。
 - **移除照片库**：在设置页移除照片库只会删除索引与固态盘缓存，**不会删除照片库里的任何原始文件**。
+- **服务端口**（设置页）：保存后写入索引并在重启后保留。**直连模式**（`direct: true`，裸二进制或 host 网络）下 Mira 会立即在新的 TCP 端口上监听、旧端口半秒后关闭，页面自动跳转到新地址；**Docker 端口映射模式**（`direct: false`）下容器内始终监听 8080，这里改的是对外端口：Android App 的局域网发现会实时收到新端口，浏览器仍要按 `docker-compose.yml` 的端口映射访问——把映射同步改成新端口后，旧端口不再被自动发现。
 
 ---
 
@@ -300,11 +301,11 @@ cd android
 | GET | `/api/wall/live?count=8` | WebSocket：连接期间按间隔推送新批次；客户端可发 `{"type":"next"}` 立即换一批 |
 | GET/POST/DELETE | `/api/libraries`、`/api/libraries/{id}` | 照片库列表 / 添加（可选立即整理）/ 移除索引 |
 | GET/POST | `/api/scan`、`/api/scan/cancel` | 手动整理状态 / 开始（可指定 `library_id`）/ 取消 |
-| GET/PUT | `/api/settings` | 照片墙轮换间隔（120–3600 秒，超出范围返回 400） |
+| GET/PUT | `/api/settings` | 照片墙轮换间隔（120–3600 秒，超出范围返回 400）与访问端口 `port`（1–65535，0 表示不覆盖环境变量）；响应附带只读的 `listen_port`、`direct`（是否直连模式），PUT 响应附带 `rebound`（监听端口是否已切换） |
 
 错误响应统一为 `{"error": "中文提示"}`，并映射到合适的 HTTP 状态码（400 / 404 / 409 / 413 / 500）。
 
-局域网发现不走 HTTP：App 向 UDP `47899` 发送 `MIRA-DISCOVER-1`，Mira 回一个 JSON：`{"service":"mira","name":"<服务器名>","version":"1.0.0","http_port":"<对外端口>"}`。只暴露名字、版本与端口，不包含任何照片库信息，也不触碰机械盘。
+局域网发现不走 HTTP：App 向 UDP `47899` 发送 `MIRA-DISCOVER-1`，Mira 回一个 JSON：`{"service":"mira","name":"<服务器名>","version":"1.1.0","http_port":"<对外端口>"}`。只暴露名字、版本与端口，不包含任何照片库信息，也不触碰机械盘。`http_port` 取设置页保存的访问端口，未保存时取 `MIRA_DISCOVERY_HTTP_PORT`，再退回 `PORT`。
 
 ---
 
@@ -337,7 +338,7 @@ cd android
 ├── .github/workflows/docker-image.yml ← 推送 v* 标签时构建多架构镜像并发布到 ghcr.io
 ├── testdata/photos/              ← 63 张带 EXIF/GPS 的测试照片（仅本地测试用，未入库）
 ├── docs/DEVELOPMENT.md           ← 本文档：实现细节、配置项与调试记录
-├── docs/Mira-1.0.0-android.apk   ← 已签名的 Android 安装包
+├── docs/Mira-1.1.0-android.apk   ← 已签名的 Android 安装包
 ├── docs/Mira·弥光相册-使用手册.pdf ← 面向使用者的图文手册
 ├── docs/screenshots/             ← 界面截图（含 App 内桥接卡片与平板 / 手机横屏）
 └── LICENSE                       ← MIT
@@ -401,6 +402,7 @@ npm run build    # 构建到 web/dist
 14. **重命名和删除不散落成一排按钮**：入口收成一个「⋯」菜单，卡片上悬停出现、详情页标题旁常驻，两处共用同一个组件与同一套菜单项（重命名 / 删除相册），不会出现「卡片只有改名、详情页有删除」这类不一致；菜单打开时卡片抬高层级、焦点进入第一项，`Esc` 关闭并把焦点还给触发按钮，触屏设备上触发按钮常显。删除确认框默认焦点放在「取消」，危险按钮用红色并写明照片数量与去向。
 15. **一个界面只留一个标题，但侧边栏收起后仍要知道自己在哪一页**：原先桌面端顶栏左侧显示小节名（相册 / 时间 / 地点 / 设置），页面标题上方又有一枚同名小标（`.eyebrow`），同一个词在一屏里出现两次；相册详情的小标还会显示照片库名、首页空状态也有同名小标。修复：顶栏改为纯工具条（窄屏品牌 + 主题 / 设置按钮），删除小节名，每屏只保留一个 `h1`（相册、时间、地点、设置、相册详情、地点详情）。随后发现侧边栏收起成图标栏后屏幕上没有任何文字说明当前小节，于是把一枚小号强调色小节标（`.page-eyebrow`，无装饰横线：相册 / 时间 / 地点 / 设置，相册详情同为「相册」；地点详情的横幅自带地区名，不再加）放回大标题上方——它每屏只出现一次，与顶栏不再重复。`ui-shots-features.mjs` 用 9 项断言守住这条规则（含收起侧边栏后「相册」仍在标题上方）。
 16. **Android App 的几个坑**：① Docker 的端口映射只转发单播、不转发广播，只靠 UDP 广播发现在容器化部署下必然失败——App 改为广播 + 本网段 /24 单播探测（只扫私有地址），服务端同时映射 `47899/udp`；② 在设置页换服务器后旧 WebView 仍拿着旧地址的 `WebViewClient` 与桥接对象，页面不会重新加载——用 `key(serverUrl)` 包住 WebView，换服务器就整体重建（连同 `JavascriptInterface` 重新注册）；③ 相框模式调用 `requestFullscreen()`，WebView 默认不处理 `onShowCustomView`，只会静默失败、露出顶栏与标签栏——实现 `onShowCustomView / onHideCustomView` 并隐藏系统栏，返回键优先退出全屏；④ targetSdk 35 强制边到边，不处理 insets 时顶部标题会被状态栏盖住、输入框会被键盘挡住——用 `WindowInsets.safeDrawing` 统一让出状态栏、刘海与键盘；⑤ 开启 R8 后 `@JavascriptInterface` 方法可能被裁掉，`proguard-rules.pro` 显式保留，安装包从 41 MB 降到 2 MB。
+17. **端口号改在设置页里，但容器网络不能让进程自己换端口**：Docker 端口映射把宿主机 8686 固定转发到容器 8080，进程在容器里换监听端口对外没有意义，而发现应答里的端口原来只来自环境变量。做法是：设置页的「服务端口」保存对外访问端口并持久化，局域网发现通过 `SetHTTPPort` 实时生效，不再需要重建容器；只有直连模式（`listen_port == port`，裸二进制或 host 网络）才真正重建监听——先在新端口 `net.Listen` 成功再切换，失败则不改设置并返回错误，旧监听延迟半秒关闭以便响应先送达，页面随后跳转；App 内检测到 `rebound` 直接回到连接页重新连接。`direct` / `rebound` 用指针布尔值，避免 `false` 被 `omitempty` 吞掉。
 
 ---
 

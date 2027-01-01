@@ -3163,6 +3163,51 @@ select.input {
   text-align: right;
 }
 
+.port-form {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.port-form__input {
+  width: 104px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.port-form__input::-webkit-outer-spin-button,
+.port-form__input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.port-form__input.is-invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.port-form .btn--sm {
+  height: 32px;
+  border-radius: 9px;
+}
+
+.port-form__hint {
+  display: block;
+  margin-top: -6px;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.port-form__hint.is-warn {
+  color: var(--warn);
+}
+
 .status-chip {
   display: inline-flex;
   align-items: center;

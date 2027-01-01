@@ -614,6 +614,9 @@ func (m *Manager) UpdateSettings(st model.Settings) (model.Settings, error) {
 	if st.WallIntervalSec < 120 || st.WallIntervalSec > 3600 {
 		return model.Settings{}, opErr(ErrInvalid, "照片墙轮换间隔需在 2–60 分钟之间")
 	}
+	if st.Port < 0 || st.Port > 65535 {
+		return model.Settings{}, opErr(ErrInvalid, "端口号需在 1–65535 之间")
+	}
 	if err := m.store.SetSettings(st); err != nil {
 		return model.Settings{}, err
 	}

@@ -1,0 +1,10 @@
+# Keep source and scripts LF everywhere; Windows batch files stay CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.jks binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.apk binary

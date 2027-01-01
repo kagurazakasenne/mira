@@ -4,7 +4,7 @@ Mira 的原生 Android 外壳：一个轻量的 Kotlin + Jetpack Compose 应用�
 
 - 系统要求：Android 10（API 29）及以上；`targetSdk 35`
 - 权限：仅 `INTERNET`、`ACCESS_NETWORK_STATE`（不需要存储、定位、相机权限）
-- 安装包：[`../docs/Mira-1.0.0-android.apk`](../docs/Mira-1.0.0-android.apk)（约 2 MB，已签名）
+- 安装包：[`../docs/Mira-1.1.0-android.apk`](../docs/Mira-1.1.0-android.apk)（约 2 MB，已签名）
 
 ## 它做了什么
 
@@ -21,6 +21,7 @@ Mira 的原生 Android 外壳：一个轻量的 Kotlin + Jetpack Compose 应用�
 | 返回键 | 先页内后退，再首页「2 秒内再按一次退出」 |
 | 主题同步 | 网页调用 `window.MiraApp.setTheme('light'|'dark')`，壳同步状态栏 / 导航栏图标颜色与 WebView 背景色 |
 | 设置页卡片 | 网页检测到 `window.MiraApp` 后在「设置」里显示 Android App 卡片：服务器地址、App 版本、「更换服务器」（调用 `MiraApp.openServerPicker()`） |
+| 服务端口变更 | 网页「设置 → 服务端口」保存后，服务器的下一次发现应答立即报告新端口（无需重启）；直接运行时网页会调用 `MiraApp.openServerPicker()` 回到连接页，重新搜索即可连接新端口 |
 | 连接失败 | 原生错误页：原因（超时 / 连不上 / 不是 Mira / HTTP 状态码）+「重新连接」+「更换服务器」 |
 | 横竖屏 / 平板 | 不锁定方向，`configChanges` 保留 WebView 与页面状态；`resizeableActivity` 支持分屏；平板沿用网页的侧边栏布局，手机使用底部标签栏（横屏为紧凑栏 + 宽幅拼图） |
 | 系统栏 / 键盘 | `WindowInsets.safeDrawing` 统一让出状态栏、刘海与输入法；`enableEdgeToEdge()` |
@@ -68,14 +69,15 @@ ports:
   - "8686:8080"
   - "47899:47899/udp"
 environment:
-  MIRA_DISCOVERY_HTTP_PORT: "8686"   # 发现应答里告诉 App 的 HTTP 端口，与端口映射一致
+  MIRA_DISCOVERY_HTTP_PORT: "8686"   # 发现应答里告诉 App 的 HTTP 端口，与端口映射一致（网页「服务端口」保存后以保存值为准）
   # MIRA_SERVER_NAME: "客厅主机"      # 可选，App 发现列表与设置页显示的名字
 ```
 
 - 不映射 `47899/udp` 也能用：手动输入地址即可；`MIRA_DISCOVERY=0` 可完全关闭发现应答。
 - 服务器只回 `{"service":"mira","name","version","http_port"}`，不暴露照片库信息，也不读取机械盘。
+- 改端口有两种做法：在网页「设置 → 服务端口」里改（App 自动发现立即报告新端口），或直接改 compose 的 `ports` 映射并同步 `MIRA_DISCOVERY_HTTP_PORT`。
 
 ## 已验证 / 未验证
 
-- 已验证：Gradle 发布构建成功、R8 后 `MiraBridge` 的 `@JavascriptInterface` 方法保留、APK v2 签名有效、`aapt2` 清单（minSdk 29 / targetSdk 35 / 明文 HTTP / `resizeableActivity` / 仅两个权限）正确、14 个单元测试通过；用与 App 相同的探测逻辑（广播 + /24 单播）在真实局域网里找到了 Docker 中的 Mira 容器并取得正确 JSON；网页端在平板竖屏 / 横屏、手机竖屏 / 横屏四种视口下通过 65 项 UI 断言（含注入 `window.MiraApp` 的桥接检查）。
+- 已验证：Gradle 发布构建成功、R8 后 `MiraBridge` 的 `@JavascriptInterface` 方法保留、APK v2 签名有效、`aapt2` 清单（minSdk 29 / targetSdk 35 / 明文 HTTP / `resizeableActivity` / 仅两个权限）正确、14 个单元测试通过；用与 App 相同的探测逻辑（广播 + /24 单播）在真实局域网里找到了 Docker 中的 Mira 容器并取得正确 JSON；网页端在平板竖屏 / 横屏、手机竖屏 / 横屏四种视口下通过 71 项 UI 断言（含注入 `window.MiraApp` 的桥接检查与服务端口的保存、发现端口实时变化与端口不一致提示）。
 - 未验证：本环境没有 Android 真机或模拟器，App 的实际安装、首次发现、上传 / 下载、全屏相框与旋转尚未在设备上跑过；首次真机使用如遇问题请先看「连接你的 Mira」页给出的错误原因。

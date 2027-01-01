@@ -16,6 +16,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 const (
@@ -37,9 +38,28 @@ type Announce struct {
 type Responder struct {
 	Name     string
 	Version  string
-	HTTPPort string
+	HTTPPort string // initial HTTP port; can be changed live with SetHTTPPort
 	Port     int
 	Log      *slog.Logger
+
+	live atomic.Value // string: current HTTP port announced to probes
+}
+
+// SetHTTPPort updates the announced HTTP port without restarting the socket.
+// It is called when the access port is changed in the settings page.
+func (r *Responder) SetHTTPPort(port string) {
+	r.live.Store(strings.TrimSpace(port))
+}
+
+// HTTPPortNow returns the port that would be announced right now.
+func (r *Responder) HTTPPortNow() string {
+	if v, ok := r.live.Load().(string); ok && v != "" {
+		return v
+	}
+	if p := strings.TrimSpace(r.HTTPPort); p != "" {
+		return p
+	}
+	return "8080"
 }
 
 // Listen binds the UDP socket. Port 0 lets the OS pick a free port (tests).
@@ -73,19 +93,6 @@ func (r *Responder) Serve(ctx context.Context, pc net.PacketConn) error {
 	if name == "" {
 		name = "Mira"
 	}
-	httpPort := strings.TrimSpace(r.HTTPPort)
-	if httpPort == "" {
-		httpPort = "8080"
-	}
-	reply, err := json.Marshal(Announce{
-		Service:  "mira",
-		Name:     name,
-		Version:  r.Version,
-		HTTPPort: httpPort,
-	})
-	if err != nil {
-		return err
-	}
 
 	done := make(chan struct{})
 	defer close(done)
@@ -108,6 +115,15 @@ func (r *Responder) Serve(ctx context.Context, pc net.PacketConn) error {
 		}
 		if !isProbe(buf[:n]) {
 			continue
+		}
+		reply, err := json.Marshal(Announce{
+			Service:  "mira",
+			Name:     name,
+			Version:  r.Version,
+			HTTPPort: r.HTTPPortNow(),
+		})
+		if err != nil {
+			return err
 		}
 		if _, err := pc.WriteTo(reply, addr); err != nil {
 			if r.Log != nil {

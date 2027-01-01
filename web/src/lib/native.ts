@@ -7,7 +7,7 @@ export interface MiraAppBridge {
   setTheme: (theme: 'light' | 'dark') => void;
   /** Ask the shell to open its server picker (change LAN server). */
   openServerPicker: () => void;
-  /** Shell version name, e.g. "1.0.0". */
+  /** Shell version name, e.g. "1.1.0". */
   getVersion: () => string;
   /** Server origin the shell is currently showing. */
   getServerUrl: () => string;

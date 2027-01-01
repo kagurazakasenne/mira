@@ -43,7 +43,7 @@ func Load() Config {
 		serverName = "Mira"
 	}
 	return Config{
-		Version:            env("MIRA_VERSION", "1.0.0"),
+		Version:            env("MIRA_VERSION", "1.1.0"),
 		Port:               port,
 		DataDir:            dataDir,
 		PhotosDir:          photosDir,

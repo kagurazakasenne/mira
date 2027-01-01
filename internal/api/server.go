@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"mira/internal/config"
@@ -24,10 +26,28 @@ type Server struct {
 	cfg   config.Config
 	store *store.Store
 	mgr   *library.Manager
+
+	portMu     sync.Mutex
+	publicPort int // port clients (browser, Android discovery) should use
+	listenPort int // port this process actually listens on
+	rebind     func(port int) error
+	onPort     func(port int)
 }
 
 func New(cfg config.Config, st *store.Store, mgr *library.Manager) *Server {
-	return &Server{cfg: cfg, store: st, mgr: mgr}
+	listen, err := strconv.Atoi(strings.TrimSpace(cfg.Port))
+	if err != nil || listen < 1 || listen > 65535 {
+		listen = 8080
+	}
+	public := listen
+	if p, err := strconv.Atoi(strings.TrimSpace(cfg.DiscoveryHTTPPort)); err == nil && p >= 1 && p <= 65535 {
+		public = p
+	}
+	// A port saved from the settings page wins over the environment.
+	if saved := st.Settings().Port; saved >= 1 && saved <= 65535 {
+		public = saved
+	}
+	return &Server{cfg: cfg, store: st, mgr: mgr, publicPort: public, listenPort: listen}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -245,7 +265,7 @@ func (s *Server) overview() model.Overview {
 		LocationCount: locations,
 		YearCount:     years,
 		Libraries:     s.store.Libraries(),
-		Settings:      s.store.Settings(),
+		Settings:      s.settingsView(s.store.Settings()),
 		Scan:          scan,
 		ActiveViewers: s.mgr.ActiveWallViewers(),
 		Cache:         s.store.CacheStats(),

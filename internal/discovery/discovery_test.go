@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func startResponder(t *testing.T) (net.PacketConn, string) {
+func startResponder(t *testing.T) (net.PacketConn, string, *Responder) {
 	t.Helper()
 	r := &Responder{Name: "客厅主机", Version: "1.0.0", HTTPPort: "8686", Port: 0}
 	pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
@@ -21,11 +21,29 @@ func startResponder(t *testing.T) (net.PacketConn, string) {
 		_ = pc.Close()
 	})
 	go func() { _ = r.Serve(ctx, pc) }()
-	return pc, pc.LocalAddr().String()
+	return pc, pc.LocalAddr().String(), r
+}
+
+func probeOnce(t *testing.T, conn net.Conn) Announce {
+	t.Helper()
+	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+	if _, err := conn.Write([]byte(Probe + "\n")); err != nil {
+		t.Fatalf("write probe: %v", err)
+	}
+	buf := make([]byte, 512)
+	n, err := conn.Read(buf)
+	if err != nil {
+		t.Fatalf("read reply: %v", err)
+	}
+	var got Announce
+	if err := json.Unmarshal(buf[:n], &got); err != nil {
+		t.Fatalf("reply is not JSON: %v (%q)", err, buf[:n])
+	}
+	return got
 }
 
 func TestResponderAnswersProbe(t *testing.T) {
-	_, addr := startResponder(t)
+	_, addr, _ := startResponder(t)
 	conn, err := net.Dial("udp4", addr)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -51,7 +69,7 @@ func TestResponderAnswersProbe(t *testing.T) {
 }
 
 func TestResponderIgnoresOtherTraffic(t *testing.T) {
-	_, addr := startResponder(t)
+	_, addr, _ := startResponder(t)
 	conn, err := net.Dial("udp4", addr)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -93,5 +111,25 @@ func TestRunStopsOnCancel(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Serve did not stop after cancel")
+	}
+}
+
+func TestResponderAnnouncesLivePortChange(t *testing.T) {
+	_, addr, r := startResponder(t)
+	conn, err := net.Dial("udp4", addr)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	if got := probeOnce(t, conn); got.HTTPPort != "8686" {
+		t.Fatalf("initial port = %q, want 8686", got.HTTPPort)
+	}
+	r.SetHTTPPort("9000")
+	if got := probeOnce(t, conn); got.HTTPPort != "9000" {
+		t.Fatalf("updated port = %q, want 9000", got.HTTPPort)
+	}
+	if r.HTTPPortNow() != "9000" {
+		t.Fatalf("HTTPPortNow = %q, want 9000", r.HTTPPortNow())
 	}
 }

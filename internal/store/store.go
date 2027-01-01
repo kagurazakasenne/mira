@@ -537,6 +537,11 @@ func (s *Store) SetSettings(st model.Settings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st.WallIntervalSec = clampInt(st.WallIntervalSec, 120, 3600)
+	if st.Port < 0 || st.Port > 65535 {
+		st.Port = 0
+	}
+	// Response-only fields must never leak into index.json.
+	st.ListenPort, st.Direct, st.Rebound = 0, nil, nil
 	s.state.Settings = st
 	return s.saveLocked()
 }

@@ -5,6 +5,7 @@ import {
   Check,
   Database,
   FolderOpen,
+  Globe,
   HardDrive,
   Info,
   Loader2,
@@ -93,6 +94,8 @@ export function SettingsPage() {
   const [adding, setAdding] = useState(false);
   const [confirmLib, setConfirmLib] = useState<Library | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [portInput, setPortInput] = useState('');
+  const [savingPort, setSavingPort] = useState(false);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -116,6 +119,20 @@ export function SettingsPage() {
   const libraries = overview?.libraries || [];
   const lastJob = scan || overview?.scan || null;
   const interval = overview?.settings.wall_interval_sec || 120;
+  const port = overview?.settings.port || 0;
+  const listenPort = overview?.settings.listen_port || 0;
+  const direct = overview?.settings.direct ?? true;
+  const browserPort = window.location.port
+    ? Number(window.location.port)
+    : window.location.protocol === 'https:'
+      ? 443
+      : 80;
+  const portTrim = portInput.trim();
+  const portNum = /^\d+$/.test(portTrim) ? Number(portTrim) : NaN;
+  const portInRange = portNum >= 1 && portNum <= 65535;
+  const portInvalid = portTrim !== '' && !portInRange;
+  const portDiffers = portInRange && portNum !== port;
+  const portMismatch = port > 0 && browserPort !== port;
   const intervalOptions = INTERVALS.includes(interval) ? INTERVALS : [...INTERVALS, interval].sort((a, b) => a - b);
   const cache = overview?.cache;
   const customTrim = customMin.trim();
@@ -124,6 +141,42 @@ export function SettingsPage() {
   const customInRange = customSec >= MIN_INTERVAL_MIN * 60 && customSec <= MAX_INTERVAL_MIN * 60;
   const customInvalid = customTrim !== '' && !customInRange;
   const customDiffers = customInRange && customSec !== interval;
+
+  useEffect(() => {
+    if (port > 0) setPortInput(String(port));
+  }, [port]);
+
+  const savePort = async (e: FormEvent) => {
+    e.preventDefault();
+    if (savingPort || !portDiffers) return;
+    setSavingPort(true);
+    try {
+      const res = await api.updateSettings({ wall_interval_sec: interval, port: portNum });
+      const nextPort = res.port || portNum;
+      if (res.rebound) {
+        if (bridge?.openServerPicker) {
+          // Inside the Android app the origin changes, so let the native shell
+          // reopen the server picker (discovery already announces the new port).
+          toast(`端口已改为 ${nextPort}，请在连接页重新连接`, 'success');
+          bridge.openServerPicker();
+        } else {
+          toast(`端口已改为 ${nextPort}，正在跳转到新地址…`, 'success');
+          const next = `${window.location.protocol}//${window.location.hostname}:${nextPort}${window.location.pathname}${window.location.search}`;
+          window.setTimeout(() => {
+            window.location.href = next;
+          }, 700);
+        }
+      } else {
+        await refresh();
+        setPortInput(String(nextPort));
+        toast(`已保存，Android App 自动发现将使用端口 ${nextPort}`, 'success');
+      }
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setSavingPort(false);
+    }
+  };
 
   const changeInterval = async (sec: number) => {
     if (savingInterval || sec === interval) return;
@@ -517,7 +570,65 @@ export function SettingsPage() {
           </p>
         </section>
 
-        {/* 4. 外观 */}
+        {/* 4. 服务端口 */}
+        <section className="card settings-card">
+          <div className="settings-card__head">
+            <div className="settings-icon">
+              <Globe size={20} strokeWidth={1.8} />
+            </div>
+            <div>
+              <h2>服务端口</h2>
+              <p>浏览器和 Android App 访问 Mira 时使用的端口。Android App 自动发现会实时收到这里设置的端口号，改完不需要重建容器。</p>
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-row__text">
+              <div className="setting-row__label">端口号</div>
+              <div className="setting-row__desc">
+                {direct
+                  ? 'Mira 直接监听这个端口：保存后立即切换到新端口，当前页面会自动跳转到新地址，旧端口随即关闭。'
+                  : `Mira 在容器内监听 ${listenPort || '—'}，对外由端口映射提供访问。这里填浏览器访问用的端口（默认 8686）：保存后 App 自动发现立即生效；如果同时改了端口映射，请把 docker-compose.yml 的映射改成一致（如 8687:8080），旧端口将不再被自动发现。`}
+              </div>
+            </div>
+            <form className="port-form" onSubmit={(e) => void savePort(e)}>
+              <input
+                className={`input port-form__input${portInvalid ? ' is-invalid' : ''}`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={65535}
+                step={1}
+                value={portInput}
+                onChange={(e) => setPortInput(e.target.value)}
+                placeholder="8686"
+                aria-label="服务端口号，1 到 65535"
+                aria-invalid={portInvalid}
+                disabled={savingPort}
+              />
+              <button type="submit" className="btn btn--secondary btn--sm" disabled={savingPort || !portDiffers}>
+                {savingPort ? <Loader2 size={14} className="spin" /> : <Check size={14} />}
+                保存
+              </button>
+            </form>
+          </div>
+          {portInvalid && (
+            <span className="port-form__hint" role="alert">
+              请输入 1–65535 之间的整数端口号
+            </span>
+          )}
+          {!portInvalid && portMismatch && (
+            <span className="port-form__hint is-warn">
+              当前页面是通过端口 {browserPort} 访问的，与设置的 {port} 不一致；如果这是新的端口映射，把端口号改成 {browserPort} 再保存即可。
+            </span>
+          )}
+
+          <p className="settings-note">
+            当前访问地址：<code>{window.location.origin}</code>。端口号保存在索引里，重启后依然有效；设置了环境变量 <code>MIRA_DISCOVERY_HTTP_PORT</code> 时以这里保存的值为准，把端口改回默认值即恢复跟随环境变量。
+          </p>
+        </section>
+
+        {/* 5. 外观 */}
         <section className="card settings-card">
           <div className="settings-card__head">
             <div className="settings-icon">
@@ -555,7 +666,7 @@ export function SettingsPage() {
           </div>
         </section>
 
-        {/* 5. 存储与缓存 */}
+        {/* 6. 存储与缓存 */}
         <section className="card settings-card">
           <div className="settings-card__head">
             <div className="settings-icon">
@@ -606,7 +717,7 @@ export function SettingsPage() {
           )}
         </section>
 
-        {/* 6. Android App（只在 App 内显示） */}
+        {/* 7. Android App（只在 App 内显示） */}
         {bridge && (
           <section className="card settings-card app-card">
             <div className="settings-card__head">
