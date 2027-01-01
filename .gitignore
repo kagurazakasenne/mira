@@ -1,0 +1,33 @@
+# dependencies / build output
+web/node_modules/
+web/dist/
+internal/web/dist/assets/
+internal/web/dist/index.html
+internal/web/dist/theme-init.js
+internal/web/dist/favicon.svg
+
+# local runtime data & test fixtures
+data/
+photos/
+.env
+testdata/
+tmp/
+*.log
+
+# tooling
+.workbuddy-ai/
+.DS_Store
+Thumbs.db
+**/__pycache__/
+**/*.pyc
+
+# android build output
+android/.gradle/
+android/.idea/
+android/local.properties
+android/build/
+android/app/build/
+
+# android signing key (never commit real keystores)
+android/keystore/*
+!android/keystore/keystore.properties.example

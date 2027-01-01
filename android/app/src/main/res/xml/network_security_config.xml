@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mira lives on the home LAN and is reached by plain HTTP (http://192.168.x.x:8686),
+   so cleartext is allowed. HTTPS servers keep working with the system trust store. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

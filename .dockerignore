@@ -1,0 +1,21 @@
+.git
+.gitignore
+.workbuddy-ai
+.idea
+.vscode
+*.md
+docs
+testdata
+data
+tmp
+*.log
+
+# frontend deps / build output are rebuilt inside the image
+web/node_modules
+web/dist
+internal/web/dist
+
+**/__pycache__
+**/*.pyc
+.DS_Store
+Thumbs.db
